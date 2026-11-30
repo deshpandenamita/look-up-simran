@@ -158,6 +158,7 @@ function fillCard() {
   if (!w) return;
   els.wishFrom.textContent = `A wish from ${w.name}`;
   els.wishText.textContent = w.message;
+  els.wishText.classList.toggle('long', w.message.length > 300);
   els.wishDate.textContent = 'Lit on ' + new Date(w.createdAt).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
   els.wishPos.textContent = `${current + 1} of ${wishes.length}`;
   els.cardUse.setAttribute('class', 'lt-' + w.color);

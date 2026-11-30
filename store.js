@@ -1,10 +1,12 @@
 import { firebaseConfig } from './firebase-config.js';
 
-export const LIMITS = { name: 40, message: 280 };
+export const LIMITS = { name: 40, message: 1000 };
 export const COLOURS = ['amber', 'rose', 'peach', 'gold', 'lilac', 'mint'];
 
 export async function createStore() {
-  if (firebaseConfig && firebaseConfig.projectId) {
+  // ?preview keeps everything in this browser, for trying things without touching the real sky
+  const preview = new URLSearchParams(location.search).has('preview');
+  if (!preview && firebaseConfig && firebaseConfig.projectId) {
     try { return await firebaseStore(firebaseConfig); }
     catch (err) { console.error('Firebase failed to load, using preview mode', err); }
   }

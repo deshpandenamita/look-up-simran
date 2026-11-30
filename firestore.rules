@@ -9,7 +9,7 @@ service cloud.firestore {
         && request.resource.data.name is string
         && request.resource.data.name.size() > 0 && request.resource.data.name.size() <= 40
         && request.resource.data.message is string
-        && request.resource.data.message.size() > 1 && request.resource.data.message.size() <= 280
+        && request.resource.data.message.size() > 1 && request.resource.data.message.size() <= 1000
         && request.resource.data.color in ['amber', 'rose', 'peach', 'gold', 'lilac', 'mint']
         && request.resource.data.createdAt == request.time;
       allow update, delete: if false;
