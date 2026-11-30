@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Look up, Simran</title>
+<meta name="description" content="A dusk sky full of lanterns. Each one is a wish for Simran. Read them, then light your own.">
+<meta property="og:title" content="Look up, Simran">
+<meta property="og:description" content="A sky full of lanterns. Each one is a wish for Simran. Light one too.">
+<meta name="theme-color" content="#120d2a">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;1,400;1,500&family=Nunito+Sans:wght@300;400;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<!-- shared lantern paint -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <linearGradient id="lg-amber" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd9a0"/><stop offset=".55" stop-color="#ffb35c"/><stop offset="1" stop-color="#ff8a3d"/></linearGradient>
+    <linearGradient id="lg-rose" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd0d6"/><stop offset=".55" stop-color="#ff9aa8"/><stop offset="1" stop-color="#f2667f"/></linearGradient>
+    <linearGradient id="lg-peach" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe2c4"/><stop offset=".55" stop-color="#ffbf8f"/><stop offset="1" stop-color="#ff9466"/></linearGradient>
+    <linearGradient id="lg-gold" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff3b8"/><stop offset=".55" stop-color="#ffd86b"/><stop offset="1" stop-color="#ffb432"/></linearGradient>
+    <linearGradient id="lg-lilac" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f1dcff"/><stop offset=".55" stop-color="#d6a8ff"/><stop offset="1" stop-color="#b47cf0"/></linearGradient>
+    <linearGradient id="lg-mint" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e3fff0"/><stop offset=".55" stop-color="#a9ecc9"/><stop offset="1" stop-color="#6fd3a6"/></linearGradient>
+    <radialGradient id="flame" cx=".5" cy=".6" r=".5"><stop offset="0" stop-color="#fffbe8"/><stop offset=".5" stop-color="#ffe08a"/><stop offset="1" stop-color="#ff9a3c" stop-opacity="0"/></radialGradient>
+    <symbol id="lantern" viewBox="0 0 60 80">
+      <path class="l-body" d="M30 3 C44 3 52 10 51 22 L46 62 C40 67.5 20 67.5 14 62 L9 22 C8 10 16 3 30 3 Z"/>
+      <path d="M20 6 C17 22 17 44 19.5 64.5 M30 3 L30 66.5 M40 6 C43 22 43 44 40.5 64.5" stroke="rgba(120,50,20,.2)" stroke-width="1" fill="none"/>
+      <path d="M10 24 C20 27 40 27 50 24" stroke="rgba(120,50,20,.16)" stroke-width="1" fill="none"/>
+      <path d="M14 12 C18 6 24 4 30 4" stroke="rgba(255,255,255,.55)" stroke-width="1.4" fill="none" stroke-linecap="round"/>
+      <ellipse cx="30" cy="64.5" rx="15" ry="3.2" fill="rgba(90,35,20,.55)"/>
+      <ellipse class="l-flame" cx="30" cy="61" rx="6" ry="7.5" fill="url(#flame)"/>
+    </symbol>
+  </defs>
+</svg>
+
+<div class="sky" id="sky">
+  <canvas id="stars" aria-hidden="true"></canvas>
+  <div class="moon" aria-hidden="true"></div>
+  <div class="lanterns" id="lanterns" role="list" aria-label="Lanterns in the sky"></div>
+  <svg class="horizon" id="horizon" viewBox="0 0 1440 320" preserveAspectRatio="xMidYMax slice" aria-hidden="true"></svg>
+</div>
+
+<header class="bar">
+  <a class="brand" href="#" id="brandLink"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 60 80"><use href="#lantern" class="lt-gold"/></svg></span><span class="brand-name">Look up, Simran</span></a>
+  <p class="count" id="count" aria-live="polite"></p>
+  <nav class="actions" aria-label="Main">
+    <button class="btn ghost" id="openList" type="button"><span>Read wishes</span></button>
+    <button class="btn ghost icon-only" id="shareBtn" type="button" aria-label="Copy link to share"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+    <button class="btn glow" id="openForm" type="button">Light a lantern</button>
+  </nav>
+</header>
+
+<p class="empty" id="empty" hidden>The sky is waiting.<br><button class="link" type="button" data-open-form>Light the first lantern</button></p>
+<p class="hint" id="hint" hidden>Tap a lantern to read its wish</p>
+<p class="preview-note" id="previewNote" hidden>Preview mode: wishes are saved only in this browser.</p>
+
+<!-- intro -->
+<section class="intro" id="intro" aria-labelledby="introTitle">
+  <div class="intro-inner">
+    <p class="eyebrow">for Simran</p>
+    <h1 id="introTitle">Look up.</h1>
+    <p class="lede">Every light in this sky is a wish someone left for you.</p>
+    <button class="btn glow big" id="enter" type="button">Look up</button>
+    <p class="sub">Here to leave a wish? Look up, then light a lantern.</p>
+  </div>
+</section>
+
+<!-- read a wish -->
+<dialog class="card" id="wishCard" aria-labelledby="wishFrom">
+  <button class="close" type="button" data-close aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+  <div class="card-lantern" aria-hidden="true"><svg viewBox="0 0 60 80"><use href="#lantern" id="cardUse"/></svg></div>
+  <p class="eyebrow" id="wishFrom"></p>
+  <blockquote class="wish-text" id="wishText"></blockquote>
+  <p class="wish-date" id="wishDate"></p>
+  <div class="card-nav">
+    <button class="btn ghost small" type="button" id="prevWish" aria-label="Previous wish">&larr; Previous</button>
+    <span class="card-pos" id="wishPos"></span>
+    <button class="btn ghost small" type="button" id="nextWish" aria-label="Next wish">Next &rarr;</button>
+  </div>
+</dialog>
+
+<!-- light a lantern -->
+<dialog class="card form-card" id="formCard" aria-labelledby="formTitle">
+  <button class="close" type="button" data-close aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+  <form id="wishForm" novalidate>
+    <div class="form-head">
+      <div class="card-lantern small" aria-hidden="true"><svg viewBox="0 0 60 80"><use href="#lantern" id="formUse" class="lt-amber"/></svg></div>
+      <div>
+        <h2 id="formTitle">Light a lantern for Simran</h2>
+        <p class="muted">Write a wish, pick a colour, and send it up.</p>
+      </div>
+    </div>
+    <label class="field">
+      <span>Your name</span>
+      <input name="name" id="fName" maxlength="40" autocomplete="name" placeholder="Priya" required>
+      <small class="err" id="eName"></small>
+    </label>
+    <label class="field">
+      <span>Your wish <em class="counter" id="counter">0 / 280</em></span>
+      <textarea name="message" id="fMsg" maxlength="280" rows="4" placeholder="May every plant you touch grow wild and green." required></textarea>
+      <small class="err" id="eMsg"></small>
+    </label>
+    <fieldset class="field colours">
+      <legend>Lantern colour</legend>
+      <div class="swatches" id="swatches"></div>
+    </fieldset>
+    <input class="hp" name="website" tabindex="-1" autocomplete="off" aria-hidden="true">
+    <button class="btn glow wide" type="submit" id="sendBtn">Release the lantern</button>
+    <p class="muted tiny">Anyone with the link can read the wishes in this sky.</p>
+  </form>
+</dialog>
+
+<!-- all wishes -->
+<aside class="drawer" id="drawer" aria-labelledby="drawerTitle" aria-hidden="true" inert>
+  <div class="drawer-head">
+    <h2 id="drawerTitle">All the wishes</h2>
+    <button class="close static" type="button" id="closeList" aria-label="Close list"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+  </div>
+  <ol class="wish-list" id="wishList"></ol>
+</aside>
+<div class="scrim" id="scrim" hidden></div>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+<script type="module" src="app.js"></script>
+</body>
+</html>
