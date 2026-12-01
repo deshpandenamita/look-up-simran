@@ -1,6 +1,7 @@
-import { createStore, LIMITS, COLOURS } from './store.js';
-import { drawHorizon, drawPlants, startStars } from './scenery.js';
-import { renderGarden, makeConstellation, startShootingStar } from './features.js';
+// ?v= makes browsers fetch fresh copies after an update instead of reusing old cached ones
+import { createStore, LIMITS, COLOURS } from './store.js?v=3';
+import { drawHorizon, drawPlants, startStars } from './scenery.js?v=3';
+import { renderGarden, makeConstellation, startShootingStar } from './features.js?v=3';
 
 const $ = s => document.querySelector(s);
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;

@@ -121,7 +121,7 @@ button{font:inherit;color:inherit}
 /* ---------- constellation ---------- */
 .constellation{position:absolute;left:clamp(14px,5vw,80px);top:clamp(76px,13vh,130px);width:clamp(84px,11vw,140px);height:auto;aspect-ratio:1;z-index:1;
   overflow:visible;transform:translate(calc(var(--px)*-4px),calc(var(--py)*-3px)) rotate(-18deg)}
-.constellation circle{fill:#fff6e6;opacity:.1;transition:opacity 1s,r 1s}
+.constellation circle{fill:#fff6e6;opacity:.28;transition:opacity 1s,r 1s}
 .constellation circle.on{opacity:.95;filter:drop-shadow(0 0 2px #fff3d6)}
 .constellation circle.pop{animation:starPop 1.4s ease-out}
 .constellation line{stroke:#ffe9c4;stroke-width:.5;stroke-linecap:round;opacity:0;transition:opacity 1.6s}

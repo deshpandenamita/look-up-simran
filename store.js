@@ -1,4 +1,4 @@
-import { firebaseConfig } from './firebase-config.js';
+import { firebaseConfig } from './firebase-config.js?v=3';
 
 export const LIMITS = { name: 40, message: 1000 };
 export const COLOURS = ['amber', 'rose', 'peach', 'gold', 'lilac', 'mint'];
