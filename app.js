@@ -1,7 +1,7 @@
 // ?v= makes browsers fetch fresh copies after an update instead of reusing old cached ones
-import { createStore, LIMITS, COLOURS } from './store.js?v=3';
-import { drawHorizon, drawPlants, startStars } from './scenery.js?v=3';
-import { renderGarden, makeConstellation, startShootingStar } from './features.js?v=3';
+import { createStore, LIMITS, COLOURS } from './store.js?v=4';
+import { drawHorizon, drawPlants, startStars } from './scenery.js?v=4';
+import { renderGarden, makeConstellation, startShootingStar } from './features.js?v=4';
 
 const $ = s => document.querySelector(s);
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -25,6 +25,15 @@ const mem = {
   get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
 };
+// Simran's own link (?for=simran) is remembered on her device, so the page knows it's her next time too
+if (new URLSearchParams(location.search).get('for') === 'simran') mem.set('lookup-is-simran', true);
+const isSimran = mem.get('lookup-is-simran', false);
+let simMeta = null;   // { firstSeen, lastSeen, read, loved } once she has looked up
+if (isSimran) {
+  $('#intro .eyebrow').textContent = 'hi Simran';
+  $('#intro .sub').hidden = true;
+  $('#formTitle').textContent = 'Light a lantern';
+}
 const readIds = new Set(mem.get('lookup-read', []));
 const hearted = new Set(mem.get('lookup-hearted', []));
 const updateConstellation = makeConstellation($('#constellation'), $('#constellationLabel'));
@@ -151,6 +160,7 @@ function render(list) {
   updateCounts();
   els.empty.hidden = !(revealed && wishes.length === 0);
   renderList();
+  updateSimStatus();
   if (els.wishCard.open && current >= 0) fillCard();
   openFromHash();
 }
@@ -165,6 +175,7 @@ function updateCounts() {
   let t = n === 1 ? '1 lantern in the sky' : `${n} lanterns in the sky`;
   if (n && read === n) t += ' · all read';
   else if (read) t += ` · ${read} read`;
+  if (!isSimran && simMeta) t += ' · Simran looked up';
   els.count.textContent = t;
   updateConstellation(read, n);
   return { read, n };
@@ -204,6 +215,7 @@ function enter() {
   if (wishes.length) els.hint.hidden = false;
   try { sessionStorage.setItem('lookup-seen', '1'); } catch {}
   shooting.begin();
+  reportSimran();
 }
 els.enter.addEventListener('click', enter);
 let skipIntro = false;
@@ -232,7 +244,32 @@ function fillHeart(w) {
   els.heartBtn.setAttribute('aria-pressed', mine);
   els.heartBtn.disabled = mine;
   const others = n === 1 ? '1 heart' : `${n} hearts`;
-  els.heartLabel.textContent = mine ? `Hearted · ${others}` : n ? `Send a heart · ${others}` : 'Send a heart';
+  if (isSimran) els.heartLabel.textContent = mine ? 'You loved this' : 'Love this';
+  else els.heartLabel.textContent = mine ? `Hearted · ${others}` : n ? `Send a heart · ${others}` : 'Send a heart';
+  $('#simLoved').hidden = isSimran || !(simMeta && simMeta.loved.includes(w.id));
+}
+
+/* ---------------- letting everyone else know Simran looked up ---------------- */
+let simTimer;
+function reportSimran() {
+  if (!isSimran || !revealed) return;
+  clearTimeout(simTimer);
+  simTimer = setTimeout(() => {
+    const ids = new Set(wishes.map(w => w.id));
+    const read = [...readIds].filter(id => ids.has(id)).length;
+    store.saveSimran({ read, loved: [...hearted].filter(id => ids.has(id)) }).catch(err => console.error(err));
+  }, 800);
+}
+function updateSimStatus() {
+  const box = $('#simStatus');
+  if (isSimran) { box.hidden = true; return; }
+  box.hidden = false;
+  if (!simMeta) { box.textContent = 'Simran hasn’t looked up yet. Her sky is waiting.'; return; }
+  const when = t => new Date(t).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+  const n = wishes.length, r = Math.min(simMeta.read, n), l = simMeta.loved.length;
+  box.innerHTML = `<strong>Simran looked up</strong> on ${esc(when(simMeta.firstSeen))}.<br>`
+    + `She has read ${r === n && n ? 'every wish' : `${r} of ${n} wishes`}${l ? ` and loved ${l === 1 ? 'one' : l}` : ''}.`
+    + (simMeta.lastSeen - simMeta.firstSeen > 6e4 ? ` Last visit: ${esc(when(simMeta.lastSeen))}.` : '');
 }
 els.heartBtn.addEventListener('click', async () => {
   const w = wishes[current];
@@ -242,6 +279,7 @@ els.heartBtn.addEventListener('click', async () => {
   fillHeart(w);
   const b = byId.get(w.id); if (b) setLove(b, w);
   els.heartBtn.classList.remove('burst'); void els.heartBtn.offsetWidth; els.heartBtn.classList.add('burst');
+  reportSimran();
   try { await store.heart(w.id); }
   catch (err) {
     console.error(err);
@@ -260,6 +298,7 @@ function openWish(i) {
   history.replaceState(null, '', '#wish-' + wishes[i].id);
   if (!readIds.has(wishes[i].id)) {
     readIds.add(wishes[i].id); mem.set('lookup-read', [...readIds]);
+    reportSimran();
     const { read, n } = updateCounts();
     if (read === n && !mem.get('lookup-constellation', false)) {
       mem.set('lookup-constellation', true);
@@ -578,6 +617,12 @@ addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { wis
 /* ---------------- start ---------------- */
 const store = await createStore();
 if (store.mode === 'preview') els.previewNote.hidden = false;
+store.watchSimran(m => {
+  simMeta = m;
+  updateSimStatus();
+  if (wishes.length) updateCounts();
+  if (els.wishCard.open && current >= 0) fillCard();
+});
 store.subscribe(render, err => { console.error(err); toast('Couldn’t reach the sky right now. Try refreshing.'); });
 if (location.hash.startsWith('#capsule-')) skipIntro = true;
 if (skipIntro) { els.intro.style.transition = 'none'; enter(); }

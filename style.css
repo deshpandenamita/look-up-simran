@@ -189,6 +189,13 @@ button{font:inherit;color:inherit}
 .heart-btn:focus-visible{outline:2px solid #ffd59a;outline-offset:2px}
 @keyframes heartPop{0%{transform:scale(.6)}60%{transform:scale(1.35)}100%{transform:scale(1)}}
 
+/* ---------- Simran's status, for everyone else ---------- */
+.sim-loved{margin:-10px 0 18px;font-size:13px;font-weight:600;color:#ffc2cb;letter-spacing:.02em}
+.sim-loved::before{content:"\2665  "}
+.sim-status{margin:0 22px 8px;padding:12px 14px;border-radius:14px;background:rgba(255,200,130,.09);border:1px solid rgba(255,200,130,.22);
+  font-size:13px;line-height:1.5;color:var(--ink-soft)}
+.sim-status strong{color:#ffd59a;font-weight:600}
+
 /* ---------- top bar ---------- */
 .bar{
   position:fixed;top:0;left:0;right:0;z-index:20;
@@ -200,8 +207,10 @@ button{font:inherit;color:inherit}
 .brand-mark{width:22px;height:30px;filter:drop-shadow(0 0 8px rgba(255,200,110,.7))}
 .brand-mark svg{width:100%;height:100%}
 .brand-name{font-family:var(--serif);font-style:italic;font-size:clamp(21px,2.2vw,27px);letter-spacing:.01em}
-.count{margin:0;font-size:13px;color:var(--ink-faint);letter-spacing:.06em}
-.actions{margin-left:auto;display:flex;gap:8px;align-items:center}
+.count{margin:0;font-size:13px;color:var(--ink-faint);letter-spacing:.06em;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.brand{flex:none}
+.actions{margin-left:auto;display:flex;gap:8px;align-items:center;flex:none}
+.actions .btn{white-space:nowrap}
 
 .btn{
   display:inline-flex;align-items:center;justify-content:center;gap:8px;

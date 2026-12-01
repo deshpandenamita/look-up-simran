@@ -1,4 +1,4 @@
-import { firebaseConfig } from './firebase-config.js?v=3';
+import { firebaseConfig } from './firebase-config.js?v=4';
 
 export const LIMITS = { name: 40, message: 1000 };
 export const COLOURS = ['amber', 'rose', 'peach', 'gold', 'lilac', 'mint'];
@@ -20,8 +20,30 @@ async function firebaseStore(cfg) {
   const db = fs.getFirestore(initializeApp(cfg));
   const col = fs.collection(db, 'wishes');
   const caps = fs.collection(db, 'capsules');
+  const simDoc = fs.doc(db, 'meta', 'simran');
   return {
     mode: 'live',
+    // when Simran opened her sky, how much she has read, which wishes she loved
+    watchSimran(cb) {
+      return fs.onSnapshot(simDoc, s => {
+        if (!s.exists()) return cb(null);
+        const x = s.data({ serverTimestamps: 'estimate' });
+        cb({
+          firstSeen: x.firstSeen ? x.firstSeen.toMillis() : Date.now(),
+          lastSeen: x.lastSeen ? x.lastSeen.toMillis() : Date.now(),
+          read: Number(x.read) || 0,
+          loved: Array.isArray(x.loved) ? x.loved.map(String) : [],
+        });
+      }, () => cb(null));
+    },
+    async saveSimran({ read, loved }) {
+      const body = { lastSeen: fs.serverTimestamp(), read, loved };
+      try { await fs.updateDoc(simDoc, body); }
+      catch (err) {
+        if (err.code !== 'not-found') throw err;
+        await fs.setDoc(simDoc, { ...body, firstSeen: fs.serverTimestamp() });
+      }
+    },
     async heart(id) {
       await fs.updateDoc(fs.doc(db, 'wishes', id), { hearts: fs.increment(1) });
     },
@@ -70,8 +92,16 @@ function localStore() {
   const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
   const all = () => { const h = load('lookup-preview-hearts', {}); return [...SAMPLES, ...read()].map(w => ({ ...w, hearts: h[w.id] || 0 })); };
   const emit = () => listeners.forEach(fn => fn(all()));
+  const simListeners = new Set();
   return {
     mode: 'preview',
+    watchSimran(cb) { simListeners.add(cb); cb(load('lookup-preview-simran', null)); return () => simListeners.delete(cb); },
+    async saveSimran({ read, loved }) {
+      const old = load('lookup-preview-simran', null);
+      const m = { firstSeen: old ? old.firstSeen : Date.now(), lastSeen: Date.now(), read, loved };
+      save('lookup-preview-simran', m);
+      simListeners.forEach(fn => fn(m));
+    },
     async heart(id) { const h = load('lookup-preview-hearts', {}); h[id] = (h[id] || 0) + 1; save('lookup-preview-hearts', h); emit(); },
     async addCapsule({ message, openAt }) {
       const id = 'cap-' + Date.now().toString(36);

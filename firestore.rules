@@ -18,6 +18,22 @@ service cloud.firestore {
         && request.resource.data.hearts == resource.data.get('hearts', 0) + 1;
       allow delete: if false;
     }
+    // Simran's own link records when she first looked up, how many wishes she has read and which she loved.
+    // The first-seen time can never be changed once written.
+    match /meta/simran {
+      allow get: if true;
+      allow list, delete: if false;
+      allow create: if request.resource.data.keys().hasOnly(['firstSeen', 'lastSeen', 'read', 'loved'])
+        && request.resource.data.firstSeen == request.time
+        && request.resource.data.lastSeen == request.time
+        && request.resource.data.read is int && request.resource.data.read >= 0 && request.resource.data.read <= 2000
+        && request.resource.data.loved is list && request.resource.data.loved.size() <= 2000;
+      allow update: if request.resource.data.keys().hasOnly(['firstSeen', 'lastSeen', 'read', 'loved'])
+        && request.resource.data.firstSeen == resource.data.firstSeen
+        && request.resource.data.lastSeen == request.time
+        && request.resource.data.read is int && request.resource.data.read >= 0 && request.resource.data.read <= 2000
+        && request.resource.data.loved is list && request.resource.data.loved.size() <= 2000;
+    }
     // A note to your future self: sealed for a year. It can't be listed,
     // and fetching it is refused until its opening date.
     match /capsules/{id} {
