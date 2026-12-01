@@ -2,7 +2,8 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     // Anyone with the link can read wishes and add a new one.
-    // Nobody can edit or delete them from the website (only from the Firebase console).
+    // The only change allowed afterwards is adding one heart at a time.
+    // Nobody can edit or delete wishes from the website (only from the Firebase console).
     match /wishes/{id} {
       allow read: if true;
       allow create: if request.resource.data.keys().hasOnly(['name', 'message', 'color', 'createdAt'])
@@ -12,7 +13,23 @@ service cloud.firestore {
         && request.resource.data.message.size() > 1 && request.resource.data.message.size() <= 1000
         && request.resource.data.color in ['amber', 'rose', 'peach', 'gold', 'lilac', 'mint']
         && request.resource.data.createdAt == request.time;
-      allow update, delete: if false;
+      allow update: if request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hearts'])
+        && request.resource.data.hearts is int
+        && request.resource.data.hearts == resource.data.get('hearts', 0) + 1;
+      allow delete: if false;
+    }
+    // A note to your future self: sealed for a year. It can't be listed,
+    // and fetching it is refused until its opening date.
+    match /capsules/{id} {
+      allow get: if request.time >= resource.data.openAt;
+      allow list, update, delete: if false;
+      allow create: if request.resource.data.keys().hasOnly(['message', 'openAt', 'createdAt'])
+        && request.resource.data.message is string
+        && request.resource.data.message.size() > 1 && request.resource.data.message.size() <= 1000
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.openAt is timestamp
+        && request.resource.data.openAt > request.time + duration.value(360, 'd')
+        && request.resource.data.openAt < request.time + duration.value(368, 'd');
     }
   }
 }

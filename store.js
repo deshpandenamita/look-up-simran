@@ -19,8 +19,23 @@ async function firebaseStore(cfg) {
   const fs = await import(`https://www.gstatic.com/firebasejs/${V}/firebase-firestore.js`);
   const db = fs.getFirestore(initializeApp(cfg));
   const col = fs.collection(db, 'wishes');
+  const caps = fs.collection(db, 'capsules');
   return {
     mode: 'live',
+    async heart(id) {
+      await fs.updateDoc(fs.doc(db, 'wishes', id), { hearts: fs.increment(1) });
+    },
+    async addCapsule({ message, openAt }) {
+      const ref = await fs.addDoc(caps, { message, openAt: fs.Timestamp.fromMillis(openAt), createdAt: fs.serverTimestamp() });
+      return ref.id;
+    },
+    // the rules refuse to hand the note over until its date, so a locked one throws
+    async getCapsule(id) {
+      const snap = await fs.getDoc(fs.doc(db, 'capsules', id));
+      if (!snap.exists()) throw new Error('missing');
+      const x = snap.data();
+      return { message: String(x.message || ''), openAt: x.openAt.toMillis(), createdAt: x.createdAt ? x.createdAt.toMillis() : 0 };
+    },
     subscribe(onWishes, onError) {
       const q = fs.query(col, fs.orderBy('createdAt', 'asc'), fs.limit(2000));
       return fs.onSnapshot(q, snap => {
@@ -31,6 +46,7 @@ async function firebaseStore(cfg) {
             name: String(x.name || ''),
             message: String(x.message || ''),
             color: COLOURS.includes(x.color) ? x.color : 'amber',
+            hearts: Math.max(0, Number(x.hearts) || 0),
             createdAt: x.createdAt && x.createdAt.toMillis ? x.createdAt.toMillis() : Date.now(),
           };
         }));
@@ -50,10 +66,24 @@ function localStore() {
   const listeners = new Set();
   const read = () => { try { return JSON.parse(localStorage.getItem(KEY)) || []; } catch { return []; } };
   const write = list => { try { localStorage.setItem(KEY, JSON.stringify(list)); } catch {} };
-  const all = () => [...SAMPLES, ...read()];
+  const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch { return d; } };
+  const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+  const all = () => { const h = load('lookup-preview-hearts', {}); return [...SAMPLES, ...read()].map(w => ({ ...w, hearts: h[w.id] || 0 })); };
   const emit = () => listeners.forEach(fn => fn(all()));
   return {
     mode: 'preview',
+    async heart(id) { const h = load('lookup-preview-hearts', {}); h[id] = (h[id] || 0) + 1; save('lookup-preview-hearts', h); emit(); },
+    async addCapsule({ message, openAt }) {
+      const id = 'cap-' + Date.now().toString(36);
+      const all = load('lookup-preview-capsules', {}); all[id] = { message, openAt, createdAt: Date.now() }; save('lookup-preview-capsules', all);
+      return id;
+    },
+    async getCapsule(id) {
+      const c = load('lookup-preview-capsules', {})[id];
+      if (!c) throw new Error('missing');
+      if (Date.now() < c.openAt) throw new Error('locked');
+      return c;
+    },
     subscribe(onWishes) { listeners.add(onWishes); onWishes(all()); return () => listeners.delete(onWishes); },
     async add(w) {
       const item = { ...w, id: 'local-' + Date.now().toString(36), createdAt: Date.now() };

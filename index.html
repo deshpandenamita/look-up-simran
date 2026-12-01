@@ -40,8 +40,13 @@
 <div class="sky" id="sky">
   <canvas id="stars" aria-hidden="true"></canvas>
   <div class="moon" aria-hidden="true"></div>
+  <svg class="constellation" id="constellation" viewBox="0 0 100 100" aria-hidden="true"></svg>
+  <p class="constellation-label" id="constellationLabel" aria-live="polite"></p>
   <div class="lanterns" id="lanterns" role="list" aria-label="Lanterns in the sky"></div>
+  <button class="shooting-star" id="shootingStar" type="button" aria-label="A shooting star. Tap it to make a wish" hidden><span class="trail"></span><span class="head"></span></button>
   <svg class="horizon" id="horizon" viewBox="0 0 1440 320" preserveAspectRatio="xMidYMax slice" aria-hidden="true"></svg>
+  <div class="capsules" id="capsules"></div>
+  <div class="garden" id="garden" role="list" aria-label="The garden: one plant for every wish"></div>
 </div>
 
 <header class="bar">
@@ -49,6 +54,7 @@
   <p class="count" id="count" aria-live="polite"></p>
   <nav class="actions" aria-label="Main">
     <button class="btn ghost" id="openList" type="button"><span>Read wishes</span></button>
+    <button class="btn ghost icon-only" id="openCapsule" type="button" aria-label="Seal a lantern for next year" title="Seal a lantern for next year"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="13" r="7.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M12 9v4.2l2.8 1.8M9.5 3h5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
     <button class="btn ghost icon-only" id="shareBtn" type="button" aria-label="Copy link to share"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1 1M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l1-1" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
     <button class="btn glow" id="openForm" type="button">Light a lantern</button>
   </nav>
@@ -76,6 +82,10 @@
   <p class="eyebrow" id="wishFrom"></p>
   <blockquote class="wish-text" id="wishText"></blockquote>
   <p class="wish-date" id="wishDate"></p>
+  <button class="heart-btn" id="heartBtn" type="button" aria-pressed="false">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-9.3-9.4C1.4 7.6 3.6 4.5 6.9 4.5c2.1 0 3.9 1.2 5.1 3 1.2-1.8 3-3 5.1-3 3.3 0 5.5 3.1 4.2 6.6-1.8 4.8-9.3 9.4-9.3 9.4z"/></svg>
+    <span id="heartLabel">Send a heart</span>
+  </button>
   <div class="card-nav">
     <button class="btn ghost small" type="button" id="prevWish" aria-label="Previous wish">&larr; Previous</button>
     <span class="card-pos" id="wishPos"></span>
@@ -112,6 +122,52 @@
     <button class="btn glow wide" type="submit" id="sendBtn">Release the lantern</button>
     <p class="muted tiny">Anyone with the link can read the wishes in this sky.</p>
   </form>
+</dialog>
+
+<!-- a private wish on a shooting star -->
+<dialog class="card star-card" id="starCard" aria-labelledby="starTitle">
+  <button class="close" type="button" data-close aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+  <form id="starForm" novalidate>
+    <p class="eyebrow">you caught a shooting star</p>
+    <h2 id="starTitle">Make a wish, just for you</h2>
+    <p class="muted">This one is private. It isn't saved or sent anywhere. Only you and the stars will know.</p>
+    <label class="field">
+      <span class="sr-only">Your wish</span>
+      <textarea id="starMsg" rows="3" maxlength="500" placeholder="I wish…"></textarea>
+    </label>
+    <button class="btn glow wide" type="submit">Send it to the stars</button>
+  </form>
+</dialog>
+
+<!-- a lantern sealed for a year -->
+<dialog class="card capsule-card" id="capsuleCard" aria-labelledby="capTitle">
+  <button class="close" type="button" data-close aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+  <form id="capForm" novalidate>
+    <div class="form-head">
+      <div class="card-lantern small sealed" aria-hidden="true"><svg viewBox="0 0 60 80"><use href="#lantern" class="lt-lilac"/></svg></div>
+      <div>
+        <h2 id="capTitle">A lantern for next year</h2>
+        <p class="muted">Write to yourself one year from now. It stays sealed, even from you, until <strong id="capDate"></strong>.</p>
+      </div>
+    </div>
+    <label class="field">
+      <span>Dear future me <em class="counter" id="capCounter">0 / 1000</em></span>
+      <textarea id="capMsg" maxlength="1000" rows="5" placeholder="Right now I'm… I hope by the time you read this…"></textarea>
+      <small class="err" id="eCap"></small>
+    </label>
+    <button class="btn glow wide" type="submit" id="capSend">Seal it for a year</button>
+    <p class="muted tiny">It waits by the lake on this device. Nobody can read it before then.</p>
+  </form>
+  <div id="capView" hidden>
+    <div class="card-lantern sealed" aria-hidden="true"><svg viewBox="0 0 60 80"><use href="#lantern" class="lt-lilac"/></svg></div>
+    <p class="eyebrow" id="capViewHead"></p>
+    <blockquote class="wish-text long" id="capViewText"></blockquote>
+    <p class="muted" id="capViewSub"></p>
+    <div class="keep" id="capKeep">
+      <p class="muted tiny">To open it on another phone or laptop, keep this link:</p>
+      <button class="btn ghost small" type="button" id="capCopy">Copy my capsule link</button>
+    </div>
+  </div>
 </dialog>
 
 <!-- all wishes -->

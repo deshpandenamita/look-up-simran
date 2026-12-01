@@ -1,5 +1,6 @@
 import { createStore, LIMITS, COLOURS } from './store.js';
 import { drawHorizon, drawPlants, startStars } from './scenery.js';
+import { renderGarden, makeConstellation, startShootingStar } from './features.js';
 
 const $ = s => document.querySelector(s);
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -12,7 +13,20 @@ const els = {
   formCard: $('#formCard'), form: $('#wishForm'), fName: $('#fName'), fMsg: $('#fMsg'), counter: $('#counter'),
   eName: $('#eName'), eMsg: $('#eMsg'), swatches: $('#swatches'), formUse: $('#formUse'), sendBtn: $('#sendBtn'),
   drawer: $('#drawer'), list: $('#wishList'), scrim: $('#scrim'), toast: $('#toast'),
+  garden: $('#garden'), heartBtn: $('#heartBtn'), heartLabel: $('#heartLabel'),
+  star: $('#shootingStar'), starCard: $('#starCard'), starForm: $('#starForm'), starMsg: $('#starMsg'),
+  capsules: $('#capsules'), capCard: $('#capsuleCard'), capForm: $('#capForm'), capMsg: $('#capMsg'),
+  capCounter: $('#capCounter'), capDate: $('#capDate'), capSend: $('#capSend'), eCap: $('#eCap'), capView: $('#capView'),
 };
+
+// small per-device memories
+const mem = {
+  get(k, d) { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
+};
+const readIds = new Set(mem.get('lookup-read', []));
+const hearted = new Set(mem.get('lookup-hearted', []));
+const updateConstellation = makeConstellation($('#constellation'), $('#constellationLabel'));
 
 let wishes = [];            // oldest first
 let byId = new Map();       // id -> button
@@ -85,6 +99,13 @@ function makeLantern(w, i) {
   return b;
 }
 
+// hearts make a lantern glow brighter
+function setLove(b, w) {
+  const n = w.hearts || 0;
+  b.classList.toggle('loved', n > 0);
+  b.style.setProperty('--love', Math.min(1, n / 4).toFixed(2));
+}
+
 function place(b, i) {
   const { x, y } = spot(i);
   // shrink lanterns as the sky fills up
@@ -99,6 +120,7 @@ function render(list) {
   const prevIds = new Set(byId.keys());
   wishes = list.slice().sort((a, b) => a.createdAt - b.createdAt);
   const seen = new Set();
+  const fresh = new Set();
 
   wishes.forEach((w, i) => {
     seen.add(w.id);
@@ -107,6 +129,7 @@ function render(list) {
       b = makeLantern(w, i);
       byId.set(w.id, b);
       const isNew = !firstBatch && !prevIds.has(w.id);
+      if (isNew) fresh.add(w.id);
       if (isNew && !reduceMotion) {
         b.classList.add('is-new');
         b.style.setProperty('--rise', `${Math.round(innerHeight * (1 - spot(i).y / 100) + 80)}px`);
@@ -117,24 +140,57 @@ function render(list) {
     } else {
       place(b, i);
     }
+    setLove(b, w);
   });
   for (const [id, b] of byId) if (!seen.has(id)) { b.remove(); byId.delete(id); }
+  // the garden waits for the reveal on first load, so it can grow with the festival
+  if (revealed) drawGarden(fresh, false);
   firstBatch = false;
 
-  const n = wishes.length;
-  els.count.textContent = n === 1 ? '1 lantern in the sky' : `${n} lanterns in the sky`;
-  els.empty.hidden = !(revealed && n === 0);
+  updateCounts();
+  els.empty.hidden = !(revealed && wishes.length === 0);
   renderList();
   if (els.wishCard.open && current >= 0) fillCard();
   openFromHash();
 }
 
+function drawGarden(fresh, festival) {
+  renderGarden(els.garden, wishes, { hash, fresh, festival: festival && !reduceMotion, onOpen: id => openWish(wishes.findIndex(w => w.id === id)) });
+}
+
+function updateCounts() {
+  const n = wishes.length;
+  const read = wishes.filter(w => readIds.has(w.id)).length;
+  let t = n === 1 ? '1 lantern in the sky' : `${n} lanterns in the sky`;
+  if (n && read === n) t += ' · all read';
+  else if (read) t += ` · ${read} read`;
+  els.count.textContent = t;
+  updateConstellation(read, n);
+  return { read, n };
+}
+
+// The first time someone visits on a device, every lantern rises up from the lake, one after another.
 function revealLanterns() {
-  const items = [...byId.values()];
-  items.forEach((b, i) => {
-    const delay = reduceMotion ? 0 : Math.min(2600, 250 + i * (2400 / Math.max(items.length, 1)));
-    setTimeout(() => { b.style.opacity = ''; }, delay);
-  });
+  const items = wishes.map(w => byId.get(w.id)).filter(Boolean);
+  const festival = !reduceMotion && items.length > 0 && (!mem.get('lookup-festival', false) || location.search.includes('festival'));
+  if (festival) {
+    mem.set('lookup-festival', true);
+    const span = Math.min(7, 2 + items.length * 0.35);
+    items.forEach((b, i) => {
+      b.style.setProperty('--rise', `${Math.round(innerHeight * (1 - parseFloat(b.style.top) / 100) + 60)}px`);
+      b.style.setProperty('--rdelay', (0.4 + i * span / items.length).toFixed(2) + 's');
+      b.classList.add('is-new');
+      b.style.opacity = '';
+      setTimeout(() => b.classList.remove('is-new'), (6 + span) * 1000);
+    });
+    setTimeout(() => toast(items.length === 1 ? 'Someone lit a lantern for you.' : `${items.length} people lit a lantern for you.`), 1600);
+  } else {
+    items.forEach((b, i) => {
+      const delay = reduceMotion ? 0 : Math.min(2600, 250 + i * (2400 / Math.max(items.length, 1)));
+      setTimeout(() => { b.style.opacity = ''; }, delay);
+    });
+  }
+  drawGarden(new Set(), festival);
 }
 
 /* ---------------- intro ---------------- */
@@ -146,6 +202,7 @@ function enter() {
   els.empty.hidden = wishes.length !== 0;
   if (wishes.length) els.hint.hidden = false;
   try { sessionStorage.setItem('lookup-seen', '1'); } catch {}
+  shooting.begin();
 }
 els.enter.addEventListener('click', enter);
 let skipIntro = false;
@@ -164,7 +221,34 @@ function fillCard() {
   els.cardUse.setAttribute('class', 'lt-' + w.color);
   els.prev.disabled = wishes.length < 2;
   els.next.disabled = wishes.length < 2;
+  fillHeart(w);
 }
+
+/* ---------------- hearts ---------------- */
+function fillHeart(w) {
+  const mine = hearted.has(w.id), n = w.hearts || 0;
+  els.heartBtn.classList.toggle('on', mine);
+  els.heartBtn.setAttribute('aria-pressed', mine);
+  els.heartBtn.disabled = mine;
+  const others = n === 1 ? '1 heart' : `${n} hearts`;
+  els.heartLabel.textContent = mine ? `Hearted · ${others}` : n ? `Send a heart · ${others}` : 'Send a heart';
+}
+els.heartBtn.addEventListener('click', async () => {
+  const w = wishes[current];
+  if (!w || hearted.has(w.id)) return;
+  hearted.add(w.id); mem.set('lookup-hearted', [...hearted]);
+  w.hearts = (w.hearts || 0) + 1;
+  fillHeart(w);
+  const b = byId.get(w.id); if (b) setLove(b, w);
+  els.heartBtn.classList.remove('burst'); void els.heartBtn.offsetWidth; els.heartBtn.classList.add('burst');
+  try { await store.heart(w.id); }
+  catch (err) {
+    console.error(err);
+    hearted.delete(w.id); mem.set('lookup-hearted', [...hearted]);
+    w.hearts = Math.max(0, w.hearts - 1); fillHeart(w); if (b) setLove(b, w);
+    toast('That heart didn’t send. Try again in a moment.');
+  }
+});
 function openWish(i) {
   if (i < 0 || !wishes[i]) return;
   current = i;
@@ -173,6 +257,14 @@ function openWish(i) {
   if (b) { b.classList.remove('spot'); void b.offsetWidth; b.classList.add('spot'); }
   if (!els.wishCard.open) els.wishCard.showModal();
   history.replaceState(null, '', '#wish-' + wishes[i].id);
+  if (!readIds.has(wishes[i].id)) {
+    readIds.add(wishes[i].id); mem.set('lookup-read', [...readIds]);
+    const { read, n } = updateCounts();
+    if (read === n && !mem.get('lookup-constellation', false)) {
+      mem.set('lookup-constellation', true);
+      setTimeout(() => toast('You read every wish. Look up: there’s a monstera in the stars.'), 400);
+    }
+  }
 }
 function step(d) { if (wishes.length) openWish((current + d + wishes.length) % wishes.length); }
 els.prev.addEventListener('click', () => step(-1));
@@ -193,7 +285,7 @@ function openFromHash() {
 }
 
 /* ---------------- dialogs: shared close behaviour ---------------- */
-for (const d of [els.wishCard, els.formCard]) {
+for (const d of [els.wishCard, els.formCard, els.starCard, els.capCard]) {
   d.addEventListener('click', e => {
     if (e.target.closest('[data-close]')) return d.close();
     const r = d.getBoundingClientRect();
@@ -291,6 +383,132 @@ els.form.addEventListener('submit', async e => {
 });
 try { const n = localStorage.getItem('lookup-name'); if (n) els.fName.value = n; } catch {}
 
+/* ---------------- shooting star: a private wish ---------------- */
+const shooting = startShootingStar(els.star, {
+  still: reduceMotion,
+  onFirst() {
+    if (mem.get('lookup-star-hint', false)) return;
+    mem.set('lookup-star-hint', true);
+    toast('A shooting star! Catch it to make a wish.');
+  },
+  onCatch() {
+    closeDrawer();
+    els.starMsg.value = '';
+    els.starCard.showModal();
+    setTimeout(() => els.starMsg.focus(), 60);
+  },
+});
+els.starForm.addEventListener('submit', e => {
+  e.preventDefault();
+  const had = els.starMsg.value.trim().length > 0;
+  els.starMsg.value = '';           // never kept anywhere
+  els.starCard.close();
+  if (!had) return;
+  const s = document.createElement('div');
+  s.className = 'wish-spark';
+  document.body.appendChild(s);
+  setTimeout(() => s.remove(), 3200);
+  toast('Your wish is with the stars now.');
+});
+
+/* ---------------- a lantern sealed for next year ---------------- */
+const fmtDate = t => new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
+function nextYear() { const d = new Date(); return new Date(d.getFullYear() + 1, d.getMonth(), d.getDate()).getTime(); }
+let myCaps = mem.get('lookup-capsules', []);   // [{id, openAt}]
+let viewing = null;
+
+function renderCapsules() {
+  els.capsules.innerHTML = '';
+  myCaps.forEach((c, i) => {
+    const ready = Date.now() >= c.openAt;
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'capsule' + (ready ? ' ready' : '');
+    b.style.left = `calc(${30 - i * 4}% )`;
+    b.setAttribute('aria-label', ready ? 'Your lantern from last year is ready to open' : `A sealed lantern. It opens on ${fmtDate(c.openAt)}`);
+    b.innerHTML = `<span class="rope"></span><span class="bob"><span class="glow"></span>${lanternSvg('lilac')}<span class="seal" aria-hidden="true"></span></span>`;
+    b.addEventListener('click', () => viewCapsule(c));
+    els.capsules.appendChild(b);
+  });
+}
+function capLink(c) { return `${location.origin}${location.pathname}#capsule-${c.id}-${c.openAt}`; }
+
+function openCapsuleForm() {
+  enter(); closeDrawer();
+  if (els.wishCard.open) els.wishCard.close();
+  els.capForm.hidden = false; els.capView.hidden = true;
+  els.capDate.textContent = fmtDate(nextYear());
+  els.capCard.showModal();
+  setTimeout(() => els.capMsg.focus(), 60);
+}
+$('#openCapsule').addEventListener('click', openCapsuleForm);
+els.capMsg.addEventListener('input', () => { els.capCounter.textContent = `${els.capMsg.value.length} / ${LIMITS.message}`; els.eCap.textContent = ''; });
+
+els.capForm.addEventListener('submit', async e => {
+  e.preventDefault();
+  const message = els.capMsg.value.trim().slice(0, LIMITS.message);
+  if (message.length < 2) { els.eCap.textContent = 'Write a few words to your future self first.'; return els.capMsg.focus(); }
+  els.capSend.disabled = true; els.capSend.textContent = 'Sealing…';
+  try {
+    const openAt = nextYear();
+    const id = await store.addCapsule({ message, openAt });
+    const c = { id, openAt };
+    myCaps = [...myCaps, c]; mem.set('lookup-capsules', myCaps);
+    els.capMsg.value = ''; els.capCounter.textContent = `0 / ${LIMITS.message}`;
+    renderCapsules();
+    viewCapsule(c, true);
+  } catch (err) {
+    console.error(err);
+    els.eCap.textContent = 'It didn’t seal. Check your connection and try again.';
+  } finally {
+    els.capSend.disabled = false; els.capSend.textContent = 'Seal it for a year';
+  }
+});
+
+async function viewCapsule(c, justSealed = false) {
+  enter();
+  viewing = c;
+  els.capForm.hidden = true; els.capView.hidden = false;
+  const head = $('#capViewHead'), text = $('#capViewText'), sub = $('#capViewSub');
+  const days = Math.ceil((c.openAt - Date.now()) / 864e5);
+  $('#capKeep').hidden = false;
+  $('#capView .card-lantern').classList.toggle('sealed', days > 0);
+  if (days > 0) {
+    head.textContent = justSealed ? 'sealed' : 'still sealed';
+    text.hidden = true;
+    sub.textContent = `It opens on ${fmtDate(c.openAt)}. ${days === 1 ? 'One more day' : days + ' days to go'}.` + (justSealed ? ' It’s waiting by the lake.' : '');
+  } else {
+    head.textContent = 'from you, a year ago';
+    text.hidden = false; text.textContent = 'Opening…'; sub.textContent = '';
+    try {
+      const x = await store.getCapsule(c.id);
+      text.textContent = x.message;
+      sub.textContent = x.createdAt ? `Written on ${fmtDate(x.createdAt)}` : '';
+      $('#capKeep').hidden = true;
+    } catch (err) {
+      console.error(err);
+      text.textContent = 'This lantern couldn’t be opened right now. Try again in a little while.';
+    }
+  }
+  if (!els.capCard.open) els.capCard.showModal();
+}
+$('#capCopy').addEventListener('click', async () => {
+  if (!viewing) return;
+  try { await navigator.clipboard.writeText(capLink(viewing)); toast('Capsule link copied. Keep it somewhere safe.'); }
+  catch { prompt('Keep this link', capLink(viewing)); }
+});
+function capsuleFromHash() {
+  const m = location.hash.match(/^#capsule-([A-Za-z0-9-]+)-(\d{12,14})$/);
+  if (!m) return false;
+  const c = { id: m[1], openAt: +m[2] };
+  if (!myCaps.some(x => x.id === c.id)) { myCaps = [...myCaps, c]; mem.set('lookup-capsules', myCaps); }
+  renderCapsules();
+  history.replaceState(null, '', location.pathname + location.search);
+  viewCapsule(c);
+  return true;
+}
+renderCapsules();
+
 /* ---------------- list drawer ---------------- */
 function renderList() {
   const items = wishes.slice().reverse();
@@ -354,10 +572,12 @@ function esc(s) {
 
 /* ---------------- resize ---------------- */
 let rz;
-addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => wishes.forEach((w, i) => { const b = byId.get(w.id); if (b) place(b, i); }), 150); });
+addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { wishes.forEach((w, i) => { const b = byId.get(w.id); if (b) place(b, i); }); if (revealed) drawGarden(new Set(), false); }, 150); });
 
 /* ---------------- start ---------------- */
 const store = await createStore();
 if (store.mode === 'preview') els.previewNote.hidden = false;
 store.subscribe(render, err => { console.error(err); toast('Couldn’t reach the sky right now. Try refreshing.'); });
+if (location.hash.startsWith('#capsule-')) skipIntro = true;
 if (skipIntro) { els.intro.style.transition = 'none'; enter(); }
+capsuleFromHash();

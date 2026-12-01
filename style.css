@@ -75,7 +75,11 @@ button{font:inherit;color:inherit}
   padding:3px 9px;border-radius:99px;opacity:0;transition:opacity .25s;pointer-events:none;
 }
 .lantern:hover .tag,.lantern:focus-visible .tag{opacity:1}
-.lantern.is-new .bob{animation:rise 5.5s cubic-bezier(.22,.6,.25,1) both, bob var(--dur,7s) ease-in-out 5.5s infinite alternate}
+.lantern.is-new .bob{animation:rise 5.5s cubic-bezier(.22,.6,.25,1) var(--rdelay,0s) both, bob var(--dur,7s) ease-in-out calc(5.5s + var(--rdelay,0s)) infinite alternate}
+/* hearts make a lantern glow brighter */
+.lantern.loved .glow{width:calc(240% + 110% * var(--love));height:calc(200% + 90% * var(--love));
+  background:radial-gradient(closest-side,rgba(255,236,190,calc(.45 + .4 * var(--love))),var(--halo) 35%,rgba(255,160,90,.2) 62%,transparent)}
+.lantern.loved .bob svg{filter:brightness(calc(1 + .15 * var(--love)))}
 .lantern.spot .glow{animation:spot 1.6s ease-out 2}
 
 .lt-amber{fill:url(#lg-amber)} .lt-rose{fill:url(#lg-rose)} .lt-peach{fill:url(#lg-peach)}
@@ -93,6 +97,97 @@ button{font:inherit;color:inherit}
   100%{transform:translateY(0) scale(1);opacity:1}
 }
 @keyframes spot{0%{transform:translate(-50%,-50%) scale(1)}50%{transform:translate(-50%,-50%) scale(1.8)}100%{transform:translate(-50%,-50%) scale(1)}}
+
+/* ---------- garden by the lake ---------- */
+.garden{position:absolute;left:0;right:0;bottom:0;height:0;z-index:13}
+.plant{
+  --ps:1;position:absolute;bottom:0;width:calc(34px*var(--ps));height:calc(51px*var(--ps));margin-left:calc(-17px*var(--ps));
+  padding:0;border:0;background:none;cursor:pointer;transform-origin:50% 100%;-webkit-tap-highlight-color:transparent;
+}
+.plant svg{width:100%;height:100%;display:block;overflow:visible;transform-origin:50% 100%;
+  animation:sway 6s ease-in-out infinite alternate;filter:drop-shadow(0 0 5px rgba(255,190,120,.35))}
+.plant:nth-child(3n) svg{animation-duration:7.5s;animation-delay:-2s}
+.plant:nth-child(3n+1) svg{animation-duration:5.2s;animation-delay:-4s}
+.plant .bloom{filter:drop-shadow(0 0 3px rgba(255,220,160,.7))}
+.plant .tag{position:absolute;left:50%;bottom:100%;transform:translate(-50%,-4px);white-space:nowrap;font-size:12px;
+  color:var(--ink);background:rgba(20,14,40,.75);padding:3px 9px;border-radius:99px;opacity:0;transition:opacity .25s;pointer-events:none}
+.plant:hover .tag,.plant:focus-visible .tag{opacity:1}
+.plant:hover svg,.plant:focus-visible svg{filter:drop-shadow(0 0 9px rgba(255,210,150,.8))}
+.plant:focus-visible{outline:none}
+.plant.grow svg{animation:grow 2.4s cubic-bezier(.3,1.4,.5,1) var(--gdelay,0s) both,sway 6s ease-in-out calc(2.4s + var(--gdelay,0s)) infinite alternate}
+@keyframes sway{from{transform:rotate(-3deg)}to{transform:rotate(3deg)}}
+@keyframes grow{0%{transform:scale(.1,0);opacity:0}30%{opacity:1}100%{transform:none;opacity:1}}
+
+/* ---------- constellation ---------- */
+.constellation{position:absolute;left:clamp(14px,5vw,80px);top:clamp(76px,13vh,130px);width:clamp(84px,11vw,140px);height:auto;aspect-ratio:1;z-index:1;
+  overflow:visible;transform:translate(calc(var(--px)*-4px),calc(var(--py)*-3px)) rotate(-18deg)}
+.constellation circle{fill:#fff6e6;opacity:.1;transition:opacity 1s,r 1s}
+.constellation circle.on{opacity:.95;filter:drop-shadow(0 0 2px #fff3d6)}
+.constellation circle.pop{animation:starPop 1.4s ease-out}
+.constellation line{stroke:#ffe9c4;stroke-width:.5;stroke-linecap:round;opacity:0;transition:opacity 1.6s}
+.constellation line.on{opacity:.35}
+.constellation.done line.on{opacity:.6;stroke-width:.65}
+.constellation.done circle.on{animation:twinkle 3s ease-in-out infinite alternate}
+.constellation.done circle.on:nth-of-type(3n){animation-delay:-1s}
+.constellation.done circle.on:nth-of-type(3n+1){animation-delay:-2s}
+.constellation-label{position:absolute;left:clamp(14px,5vw,80px);top:calc(clamp(76px,13vh,130px) + clamp(84px,11vw,140px) + 10px);width:clamp(84px,11vw,140px);
+  margin:0;text-align:center;font-family:var(--serif);font-style:italic;font-size:14px;color:rgba(255,233,196,.75);z-index:1;pointer-events:none}
+@keyframes starPop{0%{r:1.6}35%{r:4}100%{r:1.6}}
+@keyframes twinkle{from{opacity:.6}to{opacity:1}}
+
+/* ---------- shooting star you can catch ---------- */
+.shooting-star{position:absolute;z-index:9;width:64px;height:64px;margin:-32px 0 0 -32px;padding:0;border:0;background:none;cursor:pointer;
+  -webkit-tap-highlight-color:transparent}
+.shooting-star .head{position:absolute;left:50%;top:50%;width:7px;height:7px;margin:-3.5px;border-radius:50%;background:#fffdf4;
+  box-shadow:0 0 8px 3px rgba(255,246,220,.95),0 0 26px 10px rgba(255,210,150,.5)}
+.shooting-star .trail{position:absolute;left:50%;top:50%;width:150px;height:2px;margin-top:-1px;transform-origin:0 50%;
+  transform:rotate(var(--tail,-25deg));background:linear-gradient(90deg,rgba(255,246,225,.9),rgba(255,246,225,0))}
+.shooting-star.fly{animation:shoot 6s cubic-bezier(.3,.1,.6,1) forwards}
+.shooting-star.still{animation:hover 9s ease forwards}
+.shooting-star:focus-visible{outline:2px solid #ffd59a;outline-offset:4px;border-radius:50%}
+@keyframes shoot{0%{transform:translate(0,0);opacity:0}6%{opacity:1}85%{opacity:1}100%{transform:translate(var(--dx),var(--dy));opacity:0}}
+@keyframes hover{0%,100%{opacity:0}10%,85%{opacity:1}}
+.wish-spark{position:fixed;left:50%;top:55%;width:10px;height:10px;margin:-5px;border-radius:50%;background:#fffdf4;z-index:70;pointer-events:none;
+  box-shadow:0 0 12px 5px rgba(255,240,210,.9),0 0 40px 16px rgba(255,200,140,.45);animation:spark 3s cubic-bezier(.4,0,.2,1) forwards}
+@keyframes spark{0%{transform:translate(0,0) scale(1.4);opacity:1}100%{transform:translate(18vw,-50vh) scale(.2);opacity:0}}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.star-card{text-align:center}
+.star-card h2,.capsule-card h2{margin:0 0 6px;font-family:var(--serif);font-weight:500;font-size:28px;line-height:1.15}
+.star-card .muted{margin-bottom:18px}
+
+/* ---------- sealed lanterns by the lake ---------- */
+.capsules{position:absolute;left:0;right:0;bottom:calc(clamp(150px,26vh,300px) * .2);height:0;z-index:12}
+.capsule{position:absolute;bottom:0;width:30px;height:62px;margin-left:-15px;padding:0;border:0;background:none;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.capsule .bob{position:absolute;left:0;right:0;top:0;height:40px;animation:bob 5s ease-in-out infinite alternate;--sway:3px;--tilt:2deg}
+.capsule svg{position:relative;width:100%;height:100%;overflow:visible;filter:saturate(.6) brightness(.75)}
+.capsule .glow{position:absolute;left:50%;top:60%;width:220%;height:180%;transform:translate(-50%,-50%);pointer-events:none;
+  background:radial-gradient(closest-side,rgba(205,160,255,.3),transparent);mix-blend-mode:screen}
+.capsule .rope{position:absolute;left:50%;top:36px;bottom:0;width:1px;background:linear-gradient(rgba(255,230,200,.6),rgba(255,230,200,.15))}
+.capsule .seal{position:absolute;left:50%;top:44%;width:9px;height:9px;margin:-4.5px;border-radius:50%;background:#b3404f;box-shadow:0 0 0 1.5px rgba(255,220,200,.5)}
+.capsule.ready svg{filter:none}
+.capsule.ready .seal{display:none}
+.card-lantern.small.sealed::after{width:9px;height:9px;margin:-4.5px}
+.capsule.ready .glow{background:radial-gradient(closest-side,rgba(240,210,255,.75),rgba(205,160,255,.3) 50%,transparent);animation:breathe 1.6s ease-in-out infinite alternate}
+.capsule:hover svg,.capsule:focus-visible svg{filter:none}
+.capsule:focus-visible{outline:none}
+.capsule:focus-visible .glow{background:radial-gradient(closest-side,rgba(255,240,200,.8),transparent)}
+.card-lantern.sealed{position:relative}
+.card-lantern.sealed::after{content:"";position:absolute;left:50%;top:44%;width:12px;height:12px;margin:-6px;border-radius:50%;background:#b3404f;box-shadow:0 0 0 2px rgba(255,220,200,.5)}
+#capView{text-align:center}
+#capView .wish-text{margin-top:10px}
+.keep{margin-top:18px;border-top:1px solid var(--glass-line);padding-top:6px}
+
+/* ---------- hearts ---------- */
+.heart-btn{display:inline-flex;align-items:center;gap:8px;margin:-8px auto 18px;padding:7px 14px;border-radius:99px;border:1px solid var(--glass-line);
+  background:rgba(255,255,255,.04);color:var(--ink-soft);font-size:13px;font-weight:600;cursor:pointer;transition:background .2s,color .2s,border-color .2s}
+.heart-btn svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;transition:transform .2s}
+.heart-btn:hover:not(:disabled){background:rgba(255,154,168,.12);border-color:rgba(255,154,168,.45);color:var(--ink)}
+.heart-btn:hover:not(:disabled) svg{transform:scale(1.12)}
+.heart-btn.on{color:#ffc2cb;border-color:rgba(255,154,168,.4);background:rgba(255,154,168,.1);cursor:default}
+.heart-btn.on svg{fill:#ff8fa0;stroke:#ff8fa0}
+.heart-btn.burst svg{animation:heartPop .6s cubic-bezier(.3,1.6,.5,1)}
+.heart-btn:focus-visible{outline:2px solid #ffd59a;outline-offset:2px}
+@keyframes heartPop{0%{transform:scale(.6)}60%{transform:scale(1.35)}100%{transform:scale(1)}}
 
 /* ---------- top bar ---------- */
 .bar{
@@ -254,9 +349,12 @@ dialog.card[open]{animation:cardIn .45s cubic-bezier(.2,.8,.3,1)}
   .brand-name{font-size:21px}
   dialog.card{padding:30px 20px 20px}
   .preview-note{top:auto;bottom:calc(max(20px,env(safe-area-inset-bottom)) + 120px);white-space:nowrap}
+  .constellation,.constellation-label{top:calc(max(14px,env(safe-area-inset-top)) + 84px)}
+  .constellation-label{top:calc(max(14px,env(safe-area-inset-top)) + 84px + clamp(84px,11vw,140px) + 8px)}
+  .actions{gap:6px}
 }
 @media (prefers-reduced-motion:reduce){
-  .lantern .bob,.lantern .glow,.l-flame,.hint{animation:none!important}
+  .lantern .bob,.lantern .glow,.l-flame,.hint,.plant svg,.capsule .bob,.capsule .glow,.constellation circle{animation:none!important}
   .lantern.is-new .bob{animation:none!important}
   .intro,.drawer,.lantern{transition:none}
 }
