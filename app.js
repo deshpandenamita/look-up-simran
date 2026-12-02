@@ -1,7 +1,7 @@
 // ?v= makes browsers fetch fresh copies after an update instead of reusing old cached ones
-import { createStore, LIMITS, COLOURS } from './store.js?v=5';
-import { drawHorizon, drawPlants, startStars } from './scenery.js?v=5';
-import { renderGarden, makeConstellation, startShootingStar } from './features.js?v=5';
+import { createStore, LIMITS, COLOURS } from './store.js?v=6';
+import { drawHorizon, drawPlants, startStars } from './scenery.js?v=6';
+import { renderGarden, makeConstellation, startShootingStar } from './features.js?v=6';
 
 const $ = s => document.querySelector(s);
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -44,7 +44,10 @@ if (isSimran) {
   $('#intro .sub').textContent = 'Shh, it’s a surprise. Please don’t tell her.';
 }
 document.getElementById('intro').classList.add('ready');
-const readIds = new Set(mem.get('lookup-read', []));
+// readIds: wishes read during this visit (the constellation starts empty every time the page opens)
+// everRead: every wish read on this device, kept so Simran's status shows her full progress
+const readIds = new Set();
+const everRead = new Set(mem.get('lookup-read', []));
 const hearted = new Set(mem.get('lookup-hearted', []));
 const updateConstellation = makeConstellation($('#constellation'), $('#constellationLabel'));
 
@@ -164,8 +167,11 @@ function render(list) {
   });
   for (const [id, b] of byId) if (!seen.has(id)) { b.remove(); byId.delete(id); }
   // the garden waits for the reveal on first load, so it can grow with the festival
-  if (revealed) drawGarden(fresh, false);
+  // if the wishes arrive after the sky is already showing (e.g. reopening the page), the festival starts now
+  const lateFirst = firstBatch && revealed;
+  if (revealed && !firstBatch) drawGarden(fresh, false);
   firstBatch = false;
+  if (lateFirst) revealLanterns();
 
   updateCounts();
   els.empty.hidden = !(revealed && wishes.length === 0);
@@ -194,9 +200,9 @@ function updateCounts() {
 // The first time someone visits on a device, every lantern rises up from the lake, one after another.
 function revealLanterns() {
   const items = wishes.map(w => byId.get(w.id)).filter(Boolean);
-  const festival = !reduceMotion && items.length > 0 && (!mem.get('lookup-festival', false) || location.search.includes('festival'));
+  // the lanterns rise up from the lake every time the page opens
+  const festival = !reduceMotion && items.length > 0;
   if (festival) {
-    mem.set('lookup-festival', true);
     const span = Math.min(7, 2 + items.length * 0.35);
     items.forEach((b, i) => {
       b.style.setProperty('--rise', `${Math.round(innerHeight * (1 - parseFloat(b.style.top) / 100) + 60)}px`);
@@ -267,7 +273,7 @@ function reportSimran() {
   clearTimeout(simTimer);
   simTimer = setTimeout(() => {
     const ids = new Set(wishes.map(w => w.id));
-    const read = [...readIds].filter(id => ids.has(id)).length;
+    const read = [...everRead].filter(id => ids.has(id)).length;
     store.saveSimran({ read, loved: [...hearted].filter(id => ids.has(id)) }).catch(err => console.error(err));
   }, 800);
 }
@@ -319,11 +325,11 @@ function openWish(i) {
   if (!els.wishCard.open) els.wishCard.showModal();
   history.replaceState(null, '', '#wish-' + wishes[i].id);
   if (!readIds.has(wishes[i].id)) {
-    readIds.add(wishes[i].id); mem.set('lookup-read', [...readIds]);
+    readIds.add(wishes[i].id);
+    everRead.add(wishes[i].id); mem.set('lookup-read', [...everRead]);
     reportSimran();
     const { read, n } = updateCounts();
-    if (read === n && !mem.get('lookup-constellation', false)) {
-      mem.set('lookup-constellation', true);
+    if (read === n) {
       setTimeout(() => toast('You read every wish. Look up: there’s a monstera in the stars.'), 400);
     }
   }
