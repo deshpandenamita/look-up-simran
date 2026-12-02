@@ -1,7 +1,7 @@
 // ?v= makes browsers fetch fresh copies after an update instead of reusing old cached ones
-import { createStore, LIMITS, COLOURS } from './store.js?v=4';
-import { drawHorizon, drawPlants, startStars } from './scenery.js?v=4';
-import { renderGarden, makeConstellation, startShootingStar } from './features.js?v=4';
+import { createStore, LIMITS, COLOURS } from './store.js?v=5';
+import { drawHorizon, drawPlants, startStars } from './scenery.js?v=5';
+import { renderGarden, makeConstellation, startShootingStar } from './features.js?v=5';
 
 const $ = s => document.querySelector(s);
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -29,11 +29,21 @@ const mem = {
 if (new URLSearchParams(location.search).get('for') === 'simran') mem.set('lookup-is-simran', true);
 const isSimran = mem.get('lookup-is-simran', false);
 let simMeta = null;   // { firstSeen, lastSeen, read, loved } once she has looked up
+// The opening letter is only for Simran (her QR link); everyone else is welcomed as her friend.
 if (isSimran) {
   $('#intro .eyebrow').textContent = 'hi Simran';
+  $('#introTitle').textContent = 'Look up.';
+  $('#intro .lede').textContent = 'Every light in this sky is a wish someone left for you.';
   $('#intro .sub').hidden = true;
   $('#formTitle').textContent = 'Light a lantern';
+} else {
+  $('#intro .eyebrow').textContent = 'welcome, Simran’s friend';
+  $('#introTitle').textContent = 'Look up.';
+  $('#intro .lede').textContent = 'This is Simran’s sky. Every lantern is a wish someone left for her. Read them, then light one of your own.';
+  $('#enter').textContent = 'See her sky';
+  $('#intro .sub').textContent = 'Shh, it’s a surprise. Please don’t tell her.';
 }
+document.getElementById('intro').classList.add('ready');
 const readIds = new Set(mem.get('lookup-read', []));
 const hearted = new Set(mem.get('lookup-hearted', []));
 const updateConstellation = makeConstellation($('#constellation'), $('#constellationLabel'));
@@ -195,7 +205,8 @@ function revealLanterns() {
       b.style.opacity = '';
       setTimeout(() => b.classList.remove('is-new'), (6 + span) * 1000);
     });
-    setTimeout(() => toast(items.length === 1 ? 'Someone lit a lantern for you.' : `${items.length} people lit a lantern for you.`), 1600);
+    const who = isSimran ? 'you' : 'Simran';
+    setTimeout(() => toast(items.length === 1 ? `Someone lit a lantern for ${who}.` : `${items.length} people lit a lantern for ${who}.`), 1600);
   } else {
     items.forEach((b, i) => {
       const delay = reduceMotion ? 0 : Math.min(2600, 250 + i * (2400 / Math.max(items.length, 1)));
@@ -242,7 +253,7 @@ function fillHeart(w) {
   const mine = hearted.has(w.id), n = w.hearts || 0;
   els.heartBtn.classList.toggle('on', mine);
   els.heartBtn.setAttribute('aria-pressed', mine);
-  els.heartBtn.disabled = mine;
+  els.heartBtn.title = mine ? 'Tap again to take it back' : '';
   const others = n === 1 ? '1 heart' : `${n} hearts`;
   if (isSimran) els.heartLabel.textContent = mine ? 'You loved this' : 'Love this';
   else els.heartLabel.textContent = mine ? `Hearted · ${others}` : n ? `Send a heart · ${others}` : 'Send a heart';
@@ -271,22 +282,33 @@ function updateSimStatus() {
     + `She has read ${r === n && n ? 'every wish' : `${r} of ${n} wishes`}${l ? ` and loved ${l === 1 ? 'one' : l}` : ''}.`
     + (simMeta.lastSeen - simMeta.firstSeen > 6e4 ? ` Last visit: ${esc(when(simMeta.lastSeen))}.` : '');
 }
+// tap to send a heart, tap again to take it back
+let hearting = false;
 els.heartBtn.addEventListener('click', async () => {
   const w = wishes[current];
-  if (!w || hearted.has(w.id)) return;
-  hearted.add(w.id); mem.set('lookup-hearted', [...hearted]);
-  w.hearts = (w.hearts || 0) + 1;
-  fillHeart(w);
-  const b = byId.get(w.id); if (b) setLove(b, w);
-  els.heartBtn.classList.remove('burst'); void els.heartBtn.offsetWidth; els.heartBtn.classList.add('burst');
+  if (!w || hearting) return;
+  const undo = hearted.has(w.id);
+  const flip = on => {
+    if (on) hearted.add(w.id); else hearted.delete(w.id);
+    mem.set('lookup-hearted', [...hearted]);
+    w.hearts = Math.max(0, (w.hearts || 0) + (on ? 1 : -1));
+    fillHeart(w);
+    const b = byId.get(w.id); if (b) setLove(b, w);
+  };
+  hearting = true;
+  flip(!undo);
+  if (!undo) {
+    els.heartBtn.classList.remove('burst'); void els.heartBtn.offsetWidth; els.heartBtn.classList.add('burst');
+    if (!mem.get('lookup-heart-hint', false)) { mem.set('lookup-heart-hint', true); toast('Heart sent. Tap it again if you want to take it back.'); }
+  }
   reportSimran();
-  try { await store.heart(w.id); }
+  try { await (undo ? store.unheart(w.id) : store.heart(w.id)); }
   catch (err) {
     console.error(err);
-    hearted.delete(w.id); mem.set('lookup-hearted', [...hearted]);
-    w.hearts = Math.max(0, w.hearts - 1); fillHeart(w); if (b) setLove(b, w);
-    toast('That heart didn’t send. Try again in a moment.');
-  }
+    flip(undo);
+    reportSimran();
+    toast(undo ? 'Couldn’t take that heart back. Try again in a moment.' : 'That heart didn’t send. Try again in a moment.');
+  } finally { hearting = false; }
 });
 function openWish(i) {
   if (i < 0 || !wishes[i]) return;

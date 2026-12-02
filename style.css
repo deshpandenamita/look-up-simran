@@ -183,7 +183,8 @@ button{font:inherit;color:inherit}
 .heart-btn svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;transition:transform .2s}
 .heart-btn:hover:not(:disabled){background:rgba(255,154,168,.12);border-color:rgba(255,154,168,.45);color:var(--ink)}
 .heart-btn:hover:not(:disabled) svg{transform:scale(1.12)}
-.heart-btn.on{color:#ffc2cb;border-color:rgba(255,154,168,.4);background:rgba(255,154,168,.1);cursor:default}
+.heart-btn.on{color:#ffc2cb;border-color:rgba(255,154,168,.4);background:rgba(255,154,168,.1)}
+.heart-btn.on:hover{background:rgba(255,154,168,.06);border-color:rgba(255,154,168,.25)}
 .heart-btn.on svg{fill:#ff8fa0;stroke:#ff8fa0}
 .heart-btn.burst svg{animation:heartPop .6s cubic-bezier(.3,1.6,.5,1)}
 .heart-btn:focus-visible{outline:2px solid #ffd59a;outline-offset:2px}
@@ -249,6 +250,8 @@ button{font:inherit;color:inherit}
   transition:opacity 1.4s ease,visibility 1.4s;
 }
 .intro.gone{opacity:0;visibility:hidden}
+/* wait until the page knows who is visiting, so friends never glimpse Simran's letter */
+.intro:not(.ready) .intro-inner{visibility:hidden}
 .intro-inner{max-width:560px;animation:introIn 1.6s ease both}
 .eyebrow{margin:0 0 10px;font-size:12px;letter-spacing:.32em;text-transform:uppercase;color:#ffd59a}
 .intro h1{margin:0;font-family:var(--serif);font-weight:400;font-style:italic;font-size:clamp(64px,12vw,128px);line-height:1;

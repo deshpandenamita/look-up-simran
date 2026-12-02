@@ -1,4 +1,4 @@
-import { firebaseConfig } from './firebase-config.js?v=4';
+import { firebaseConfig } from './firebase-config.js?v=5';
 
 export const LIMITS = { name: 40, message: 1000 };
 export const COLOURS = ['amber', 'rose', 'peach', 'gold', 'lilac', 'mint'];
@@ -46,6 +46,9 @@ async function firebaseStore(cfg) {
     },
     async heart(id) {
       await fs.updateDoc(fs.doc(db, 'wishes', id), { hearts: fs.increment(1) });
+    },
+    async unheart(id) {
+      await fs.updateDoc(fs.doc(db, 'wishes', id), { hearts: fs.increment(-1) });
     },
     async addCapsule({ message, openAt }) {
       const ref = await fs.addDoc(caps, { message, openAt: fs.Timestamp.fromMillis(openAt), createdAt: fs.serverTimestamp() });
@@ -103,6 +106,7 @@ function localStore() {
       simListeners.forEach(fn => fn(m));
     },
     async heart(id) { const h = load('lookup-preview-hearts', {}); h[id] = (h[id] || 0) + 1; save('lookup-preview-hearts', h); emit(); },
+    async unheart(id) { const h = load('lookup-preview-hearts', {}); h[id] = Math.max(0, (h[id] || 0) - 1); save('lookup-preview-hearts', h); emit(); },
     async addCapsule({ message, openAt }) {
       const id = 'cap-' + Date.now().toString(36);
       const all = load('lookup-preview-capsules', {}); all[id] = { message, openAt, createdAt: Date.now() }; save('lookup-preview-capsules', all);

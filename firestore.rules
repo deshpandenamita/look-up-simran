@@ -2,7 +2,7 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     // Anyone with the link can read wishes and add a new one.
-    // The only change allowed afterwards is adding one heart at a time.
+    // The only change allowed afterwards is adding or taking back one heart at a time.
     // Nobody can edit or delete wishes from the website (only from the Firebase console).
     match /wishes/{id} {
       allow read: if true;
@@ -15,7 +15,8 @@ service cloud.firestore {
         && request.resource.data.createdAt == request.time;
       allow update: if request.resource.data.diff(resource.data).affectedKeys().hasOnly(['hearts'])
         && request.resource.data.hearts is int
-        && request.resource.data.hearts == resource.data.get('hearts', 0) + 1;
+        && (request.resource.data.hearts == resource.data.get('hearts', 0) + 1
+            || (resource.data.get('hearts', 0) > 0 && request.resource.data.hearts == resource.data.get('hearts', 0) - 1));
       allow delete: if false;
     }
     // Simran's own link records when she first looked up, how many wishes she has read and which she loved.
